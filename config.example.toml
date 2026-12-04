@@ -1,0 +1,113 @@
+# LoL Game End Notifier Configuration
+# Copy this file to config.toml and customize
+
+[general]
+# Default platform for players without explicit platform
+# Valid: la1, la2, na1, euw1, eun1, br1, tr1, ru, jp1, kr, oc1, ph2, sg2, th2, tw2, vn2
+default_platform = "la2"
+
+# Maximum number of players to monitor simultaneously
+max_players = 20
+
+# When a 404 is received (player not in game), confirm with a second check
+# to avoid false positives from transient errors
+confirm_404 = true
+
+# Delay in seconds before confirming a 404 (game end)
+# Lower = faster detection but more false positives
+# 0.0 = instant (fire on first 404, maximum speed)
+# 0.1 = 100ms (recommended for speed)
+# 1.5 = 1.5s (old default, safer)
+confirm_404_delay = 0.1
+
+# After notifying game end, fetch gameEndTimestamp from Match-v5 to show
+# estimated detection delay. One extra API call per game end.
+match_v5_enrichment = false
+
+# Logging level: DEBUG, INFO, WARNING, ERROR
+log_level = "INFO"
+
+# Log file path (empty = console only)
+log_file = "lolnotifier.log"
+
+[scheduler]
+# Seconds between checks for players in IDLE state
+idle_interval = 45
+
+# Seconds between checks for players IN_GAME (mid-game)
+in_game_interval = 8
+
+# For games shorter than early_game_threshold, use this slower interval
+# (new games rarely end in first few minutes)
+early_game_interval = 20
+
+# Threshold in seconds (default 720 = 12 minutes) before switching
+# from early_game_interval to in_game_interval
+early_game_threshold = 720
+
+# Late game threshold in seconds (default 1500 = 25:00)
+# After this, games are likely to end soon so check more frequently
+late_game_threshold = 1500
+
+# Minimum interval for late-game players (seconds)
+# Will not go below this even with dynamic budget
+late_game_interval = 4
+
+# Enable dynamic budget allocation based on player count
+# Fewer in-game players = faster checks for those players
+dynamic_budget = true
+
+# Minimum total in-game players to trigger dynamic scaling
+min_players_for_dynamic = 5
+
+# Safety margin for rate limiting (0.1 = 10% headroom)
+safety_margin = 0.1
+
+# Maximum retry attempts for transient errors (5xx, timeout, network)
+max_retries = 3
+
+# Base timeout for HTTP requests in seconds
+request_timeout = 5.0
+
+[notifications]
+# Enable desktop notifications (uses plyer)
+desktop_enabled = true
+
+# Play a sound with notification
+sound_enabled = false
+
+# Optional path to sound file (.wav, .mp3, .ogg)
+# Leave empty to use system default notification sound
+sound_file = ""
+
+# Enable Discord webhook notifications (requires DISCORD_WEBHOOK_URL in .env)
+discord_enabled = false
+
+[web_ui]
+# Enable the local web UI (FastAPI on 127.0.0.1)
+enabled = true
+
+# Host to bind (keep as 127.0.0.1 for security)
+host = "127.0.0.1"
+
+# Port for web UI
+port = 8080
+
+# ============================================================
+# PLAYERS LIST
+# Add players as [[players]] entries
+# Format: riot_id = "GameName#TAGLINE"
+# platform is optional, defaults to general.default_platform
+# ============================================================
+
+[[players]]
+riot_id = "PlayerName#TAG"
+platform = "la2"
+
+# [[players]]
+# riot_id = "AnotherPlayer#NA1"
+# platform = "na1"
+
+# [[players]]
+# riot_id = "EUPlayer#EUW"
+# platform = "euw1"

@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoL Game End Notifier</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            line-height: 1.6;
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid #ddd; }
+        h1 { font-size: 1.8rem; color: #2c3e50; }
+        .status-badge { padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; }
+        .status-running { background: #d4edda; color: #155724; }
+        .status-degraded { background: #fff3cd; color: #856404; }
+        .status-stopped { background: #f8d7da; color: #721c24; }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px; }
+        .card { background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); overflow: hidden; }
+        .card-header { padding: 16px 20px; border-bottom: 1px solid #eee; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+        .card-body { padding: 20px; }
+
+        .player-list { display: flex; flex-direction: column; gap: 12px; }
+        .player-row { display: flex; align-items: center; gap: 12px; padding: 12px; background: #fafafa; border-radius: 6px; transition: background 0.2s; }
+        .player-row:hover { background: #f0f0f0; }
+        .player-avatar { width: 40px; height: 40px; border-radius: 50%; background: #3498db; color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 1.1rem; }
+        .player-info { flex: 1; min-width: 0; }
+        .player-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .player-meta { font-size: 0.85rem; color: #666; margin-top: 2px; }
+        .state-badge { padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+        .state-in_game { background: #e8f5e9; color: #2e7d32; }
+        .state-idle { background: #e3f2fd; color: #1565c0; }
+        .state-unknown { background: #f5f5f5; color: #757575; }
+        .game-info { font-size: 0.8rem; color: #666; margin-left: auto; text-align: right; }
+        .btn-danger { background: #e74c3c; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; }
+        .btn-danger:hover { background: #c0392b; }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        .stat-item { text-align: center; padding: 16px; background: #fafafa; border-radius: 6px; }
+        .stat-value { font-size: 2rem; font-weight: 700; color: #2c3e50; }
+        .stat-label { font-size: 0.85rem; color: #666; margin-top: 4px; }
+        .stat-warning { color: #e74c3c; }
+
+        .events-list { max-height: 300px; overflow-y: auto; }
+        .event-row { display: flex; gap: 12px; padding: 12px; border-bottom: 1px solid #eee; }
+        .event-row:last-child { border-bottom: none; }
+        .event-time { color: #666; font-size: 0.85rem; white-space: nowrap; }
+        .event-player { font-weight: 600; flex: 1; }
+        .event-details { color: #666; font-size: 0.85rem; text-align: right; }
+
+        .form-group { margin-bottom: 16px; }
+        label { display: block; margin-bottom: 6px; font-weight: 500; }
+        select, input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 1rem; }
+        .btn-primary { background: #3498db; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-weight: 500; }
+        .btn-primary:hover { background: #2980b9; }
+        .btn-secondary { background: #95a5a6; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; }
+        .btn-secondary:hover { background: #7f8c8d; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal.active { display: flex; }
+        .modal-content { background: white; padding: 24px; border-radius: 8px; width: 100%; max-width: 400px; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .close-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #999; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+        .empty-state { text-align: center; padding: 40px; color: #999; }
+        .empty-state svg { width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.5; }
+
+        @media (max-width: 768px) {
+            .grid { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎮 LoL Game End Notifier</h1>
+            <span id="statusBadge" class="status-badge status-running">Running</span>
+        </header>
+
+        <div class="grid">
+            <!-- Players Card -->
+            <div class="card">
+                <div class="card-header">
+                    <span>Monitored Players ({{ states|length }}/{{ config.general.max_players }})</span>
+                    <button class="btn-primary" onclick="openAddPlayerModal()">Add Player</button>
+                </div>
+                <div class="card-body">
+                    {% if states %}
+                        <div class="player-list" id="playerList">
+                            {% for player_id, state in states.items() %}
+                                <div class="player-row" data-player-id="{{ player_id }}">
+                                    <div class="player-avatar">{{ state.riot_id.game_name[0] }}</div>
+                                    <div class="player-info">
+                                        <div class="player-name">{{ state.riot_id }}</div>
+                                        <div class="player-meta">{{ state.platform.value.upper() }} • {{ state.region.value.upper() }}</div>
+                                    </div>
+                                    <span class="state-badge state-{{ state.state.value.lower() }}">{{ state.state.value }}</span>
+                                    <div class="game-info" id="gameInfo-{{ player_id }}">
+                                        {% if state.is_in_game() %}
+                                            Game: {{ state.game_id }} • {{ state.get_game_duration_seconds() // 60 }}:{{ '%02d' % (state.get_game_duration_seconds() % 60) }}
+                                        {% endif %}
+                                    </div>
+                                    <button class="btn-danger" onclick="removePlayer('{{ player_id }}')">Remove</button>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                            </svg>
+                            <p>No players monitored. Click "Add Player" to start.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Scheduler Stats Card -->
+            <div class="card">
+                <div class="card-header">Scheduler Statistics</div>
+                <div class="card-body">
+                    {% if stats %}
+                        <div class="stats-grid">
+                            <div class="stat-item">
+                                <div class="stat-value">{{ stats.total_players }}</div>
+                                <div class="stat-label">Total Players</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">{{ stats.in_game_players }}</div>
+                                <div class="stat-label">In Game</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">{{ stats.idle_players }}</div>
+                                <div class="stat-label">Idle</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">{{ stats.unknown_players }}</div>
+                                <div class="stat-label">Unknown</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value {% if stats.rate_limit_usage_pct > 80 %}stat-warning{% endif %}">{{ stats.requests_per_second|round(2) }}</div>
+                                <div class="stat-label">Req/s (Required)</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value {% if stats.rate_limit_usage_pct > 80 %}stat-warning{% endif %}">{{ stats.rate_limit_usage_pct|round(1) }}%</div>
+                                <div class="stat-label">Rate Limit Usage</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">{{ stats.effective_idle_interval }}s</div>
+                                <div class="stat-label">Idle Interval</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">{{ stats.effective_in_game_interval }}s</div>
+                                <div class="stat-label">In-Game Interval</div>
+                            </div>
+                        </div>
+                        {% if stats.interval_degraded %}
+                            <div style="margin-top: 16px; padding: 12px; background: #fff3cd; border-radius: 6px; color: #856404; font-size: 0.9rem;">
+                                ⚠️ Degraded mode: Intervals scaled due to rate limit pressure
+                            </div>
+                        {% endif %}
+                    {% else %}
+                        <div class="empty-state">
+                            <p>Scheduler not running</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Recent Events Card -->
+            <div class="card" style="grid-column: 1 / -1;">
+                <div class="card-header">Recent Game End Events</div>
+                <div class="card-body">
+                    {% if recent_events %}
+                        <div class="events-list" id="eventsList">
+                            {% for event in recent_events %}
+                                <div class="event-row">
+                                    <span class="event-time">{{ event.detected_at.strftime('%H:%M:%S') }}</span>
+                                    <span class="event-player">{{ event.riot_id }}</span>
+                                    <span class="event-details">
+                                        Game #{{ event.game_id }} • {{ event.game_length // 60 }}:{{ '%02d' % (event.game_length % 60) }}
+                                        {% if event.detection_delay_seconds is not none %}
+                                            • Delay: {{ event.detection_delay_seconds|round(1) }}s
+                                        {% endif %}
+                                    </span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">
+                            <p>No game end events recorded yet</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Player Modal -->
+    <div class="modal" id="addPlayerModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add Player</h3>
+                <button class="close-btn" onclick="closeAddPlayerModal()">&times;</button>
+            </div>
+            <form id="addPlayerForm" onsubmit="submitAddPlayer(event)">
+                <div class="form-group">
+                    <label>Riot ID (GameName#TAGLINE)</label>
+                    <input type="text" name="riot_id" placeholder="PlayerName#TAG" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Platform</label>
+                        <select name="platform" required>
+                            {% for platform in platforms %}
+                                <option value="{{ platform }}">{{ platform.upper() }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Region (optional)</label>
+                        <select name="region">
+                            <option value="">Auto-detect</option>
+                            {% for region in regions %}
+                                <option value="{{ region }}">{{ region.upper() }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px;">
+                    <button type="button" class="btn-secondary" onclick="closeAddPlayerModal()">Cancel</button>
+                    <button type="submit" class="btn-primary">Add Player</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Auto-refresh every 5 seconds
+        let refreshInterval;
+
+        function startAutoRefresh() {
+            refreshInterval = setInterval(refreshData, 5000);
+        }
+
+        function stopAutoRefresh() {
+            clearInterval(refreshInterval);
+        }
+
+        async function refreshData() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+                updatePlayers(data.players);
+                updateStats(data.stats);
+            } catch (e) {
+                console.error('Refresh failed:', e);
+            }
+        }
+
+        function updatePlayers(players) {
+            const container = document.getElementById('playerList');
+            if (!players.length) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                        </svg>
+                        <p>No players monitored. Click "Add Player" to start.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = players.map(p => `
+                <div class="player-row" data-player-id="${p.player_id}">
+                    <div class="player-avatar">${p.riot_id.charAt(0)}</div>
+                    <div class="player-info">
+                        <div class="player-name">${p.riot_id}</div>
+                        <div class="player-meta">${p.platform.toUpperCase()} • ${p.region.toUpperCase()}</div>
+                    </div>
+                    <span class="state-badge state-${p.state.toLowerCase()}">${p.state}</span>
+                    <div class="game-info" id="gameInfo-${p.player_id}">
+                        ${p.game_id ? `Game: ${p.game_id} • ${Math.floor(p.game_duration / 60)}:${String(p.game_duration % 60).padStart(2, '0')}` : ''}
+                    </div>
+                    <button class="btn-danger" onclick="removePlayer('${p.player_id}')">Remove</button>
+                </div>
+            `).join('');
+        }
+
+        function updateStats(stats) {
+            if (!stats) return;
+
+            document.getElementById('statusBadge').textContent = stats.interval_degraded ? 'Degraded' : 'Running';
+            document.getElementById('statusBadge').className = `status-badge ${stats.interval_degraded ? 'status-degraded' : 'status-running'}`;
+
+            // Update stat values
+            const statElements = document.querySelectorAll('.stat-value');
+            if (statElements.length >= 8) {
+                statElements[0].textContent = stats.total_players;
+                statElements[1].textContent = stats.in_game_players;
+                statElements[2].textContent = stats.idle_players;
+                statElements[3].textContent = stats.unknown_players;
+                statElements[4].textContent = stats.requests_per_second.toFixed(2);
+                statElements[5].textContent = stats.rate_limit_usage_pct.toFixed(1) + '%';
+                statElements[6].textContent = stats.effective_idle_interval + 's';
+                statElements[7].textContent = stats.effective_in_game_interval + 's';
+            }
+
+            // Update warning
+            const warningEl = document.querySelector('.card-body > div[style*="fff3cd"]');
+            if (stats.interval_degraded && !warningEl) {
+                const statsGrid = document.querySelector('.stats-grid');
+                statsGrid.insertAdjacentHTML('afterend', `
+                    <div style="margin-top: 16px; padding: 12px; background: #fff3cd; border-radius: 6px; color: #856404; font-size: 0.9rem;">
+                        ⚠️ Degraded mode: Intervals scaled due to rate limit pressure
+                    </div>
+                `);
+            } else if (!stats.interval_degraded && warningEl) {
+                warningEl.remove();
+            }
+        }
+
+        async function removePlayer(playerId) {
+            if (!confirm('Remove this player from monitoring?')) return;
+
+            try {
+                const response = await fetch(`/api/players/${encodeURIComponent(playerId)}`, {
+                    method: 'DELETE'
+                });
+                if (response.ok) {
+                    refreshData();
+                } else {
+                    alert('Failed to remove player');
+                }
+            } catch (e) {
+                alert('Error: ' + e.message);
+            }
+        }
+
+        function openAddPlayerModal() {
+            document.getElementById('addPlayerModal').classList.add('active');
+        }
+
+        function closeAddPlayerModal() {
+            document.getElementById('addPlayerModal').classList.remove('active');
+            document.getElementById('addPlayerForm').reset();
+        }
+
+        async function submitAddPlayer(e) {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData);
+
+            try {
+                const response = await fetch('/api/players', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (response.ok) {
+                    closeAddPlayerModal();
+                    refreshData();
+                } else {
+                    const err = await response.json();
+                    alert('Error: ' + (err.detail || 'Failed to add player'));
+                }
+            } catch (e) {
+                alert('Error: ' + e.message);
+            }
+        }
+
+        // Close modal on background click
+        document.getElementById('addPlayerModal').addEventListener('click', (e) => {
+            if (e.target.id === 'addPlayerModal') closeAddPlayerModal();
+        });
+
+        // Start auto-refresh
+        startAutoRefresh();
+
+        // Refresh events periodically
+        setInterval(async () => {
+            try {
+                const response = await fetch('/api/events?limit=20');
+                const data = await response.json();
+                updateEvents(data.events);
+            } catch (e) {
+                console.error('Events refresh failed:', e);
+            }
+        }, 10000);
+
+        function updateEvents(events) {
+            const container = document.getElementById('eventsList');
+            if (!events.length) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <p>No game end events recorded yet</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = events.map(e => `
+                <div class="event-row">
+                    <span class="event-time">${new Date(e.detected_at).toLocaleTimeString()}</span>
+                    <span class="event-player">${e.riot_id}</span>
+                    <span class="event-details">
+                        Game #${e.game_id} • ${Math.floor(e.game_length / 60)}:${String(e.game_length % 60).padStart(2, '0')}
+                        ${e.detection_delay_seconds !== null ? `• Delay: ${e.detection_delay_seconds.toFixed(1)}s` : ''}
+                    </span>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
