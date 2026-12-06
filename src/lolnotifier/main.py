@@ -301,9 +301,8 @@ async def initialize_app(config: Settings, simulate: bool = False) -> tuple:
     return state_manager, scheduler
 
 
-async def run_monitoring(config: Settings) -> None:
-    """Run the main monitoring loop."""
-    state_mgr, sched = await initialize_app(config)
+async def run_monitoring(state_mgr: StateMachineManager, sched: AdaptiveScheduler, config: Settings) -> None:
+    """Run the main monitoring loop with pre-initialized components."""
 
     if not state_mgr.machines:
         console.print("[yellow]⚠[/yellow] No players configured. Add players in config.toml or via web UI.")
@@ -327,25 +326,22 @@ async def run_monitoring(config: Settings) -> None:
     except asyncio.CancelledError:
         pass
     finally:
-        sched.stop()
+        await sched.stop()
         console.print("[yellow]Stopping...[/yellow]")
 
 
 async def run_web_ui(config: Settings) -> None:
     """Run the FastAPI web UI server."""
     import uvicorn
-    from lolnotifier.web.app import app as web_app
-    from lolnotifier.web.app import state_manager as web_state_manager
-    from lolnotifier.web.app import scheduler as web_scheduler
-    from lolnotifier.web.app import storage as web_storage
+    import lolnotifier.web.app as web_app_module
 
-    # Set global references for web UI
-    web_state_manager = state_manager
-    web_scheduler = scheduler
-    web_storage = storage
+    # Set module-level globals for web UI to access shared state
+    web_app_module.state_manager = state_manager
+    web_app_module.scheduler = scheduler
+    web_app_module.storage = storage
 
     config_obj = uvicorn.Config(
-        web_app,
+        web_app_module.app,
         host=config.web_ui.host,
         port=config.web_ui.port,
         log_level=config.general.log_level.lower(),
@@ -424,9 +420,9 @@ async def _main_async(
         web_task = asyncio.create_task(run_web_ui(config))
         console.print(f"[green]✓[/green] Web UI: http://{config.web_ui.host}:{config.web_ui.port}")
 
-    # Run monitoring
+    # Run monitoring with pre-initialized components
     try:
-        await run_monitoring(config)
+        await run_monitoring(state_mgr, sched, config)
     finally:
         if web_task:
             web_task.cancel()

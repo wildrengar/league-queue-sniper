@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 
-from lolnotifier.models import PlayerStateInfo, GameEndEvent, PlayerConfig
+from lolnotifier.models import PlayerStateInfo, GameEndEvent, PlayerConfig, RiotId
 from lolnotifier.constants import PlayerState, Platform, RegionalCluster
 
 logger = logging.getLogger(__name__)
@@ -186,7 +186,7 @@ class Storage:
             return [
                 PlayerStateInfo(
                     player_id=row["player_id"],
-                    riot_id=type('RiotId', (), {'game_name': row["game_name"], 'tag_line': row["tag_line"]})(),
+                    riot_id=RiotId(game_name=row["game_name"], tag_line=row["tag_line"]),
                     platform=Platform(row["platform"]),
                     region=RegionalCluster(row["region"]),
                     puuid=row["puuid"],
@@ -251,7 +251,7 @@ class Storage:
             return [
                 GameEndEvent(
                     player_id=row["player_id"],
-                    riot_id=type('RiotId', (), {'game_name': row["game_name"], 'tag_line': row["tag_line"]})(),
+                    riot_id=RiotId(game_name=row["game_name"], tag_line=row["tag_line"]),
                     platform=Platform(row["platform"]),
                     detected_at=datetime.fromisoformat(row["detected_at"]),
                     game_id=row["game_id"],

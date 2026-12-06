@@ -20,24 +20,34 @@
         .status-degraded { background: #fff3cd; color: #856404; }
         .status-stopped { background: #f8d7da; color: #721c24; }
 
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px; }
+        .grid { display: grid; grid-template-columns: minmax(450px, 2fr) minmax(300px, 1fr); gap: 20px; }
+        @media (max-width: 900px) {
+            .grid { grid-template-columns: 1fr; }
+        }
         .card { background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); overflow: hidden; }
         .card-header { padding: 16px 20px; border-bottom: 1px solid #eee; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
         .card-body { padding: 20px; }
 
         .player-list { display: flex; flex-direction: column; gap: 12px; }
-        .player-row { display: flex; align-items: center; gap: 12px; padding: 12px; background: #fafafa; border-radius: 6px; transition: background 0.2s; }
+        .player-row { display: flex; align-items: center; gap: 12px; padding: 12px; background: #fafafa; border-radius: 6px; transition: background 0.2s, border-color 0.3s; }
         .player-row:hover { background: #f0f0f0; }
-        .player-avatar { width: 40px; height: 40px; border-radius: 50%; background: #3498db; color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 1.1rem; }
+        .player-row.game-ended { animation: gameEndedFlash 1.5s ease-out; border-color: #2e7d32; border-width: 2px; }
+        @keyframes gameEndedFlash {
+            0% { background: #e8f5e9; border-color: #2e7d32; }
+            50% { background: #c8e6c9; border-color: #1b5e20; }
+            100% { background: #fafafa; border-color: transparent; }
+        }
+        .player-avatar { width: 40px; height: 40px; border-radius: 50%; background: #3498db; color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 1.1rem; flex-shrink: 0; }
         .player-info { flex: 1; min-width: 0; }
         .player-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .player-meta { font-size: 0.85rem; color: #666; margin-top: 2px; }
-        .state-badge { padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+        .player-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+        .state-badge { padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; white-space: nowrap; flex-shrink: 0; }
         .state-in_game { background: #e8f5e9; color: #2e7d32; }
         .state-idle { background: #e3f2fd; color: #1565c0; }
         .state-unknown { background: #f5f5f5; color: #757575; }
-        .game-info { font-size: 0.8rem; color: #666; margin-left: auto; text-align: right; }
-        .btn-danger { background: #e74c3c; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; }
+        .game-info { font-size: 0.8rem; color: #666; white-space: nowrap; flex-shrink: 0; }
+        .btn-danger { background: #e74c3c; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; flex-shrink: 0; }
         .btn-danger:hover { background: #c0392b; }
 
         .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -96,18 +106,20 @@
                         <div class="player-list" id="playerList">
                             {% for player_id, state in states.items() %}
                                 <div class="player-row" data-player-id="{{ player_id }}">
-                                    <div class="player-avatar">{{ state.riot_id.game_name[0] }}</div>
+                                    <div class="player-avatar">{{ state.riot_id.split('#')[0][0] }}</div>
                                     <div class="player-info">
                                         <div class="player-name">{{ state.riot_id }}</div>
-                                        <div class="player-meta">{{ state.platform.value.upper() }} • {{ state.region.value.upper() }}</div>
+                                        <div class="player-meta">{{ state.platform }} • {{ state.region }}</div>
                                     </div>
-                                    <span class="state-badge state-{{ state.state.value.lower() }}">{{ state.state.value }}</span>
-                                    <div class="game-info" id="gameInfo-{{ player_id }}">
-                                        {% if state.is_in_game() %}
-                                            Game: {{ state.game_id }} • {{ state.get_game_duration_seconds() // 60 }}:{{ '%02d' % (state.get_game_duration_seconds() % 60) }}
-                                        {% endif %}
+                                    <div class="player-right">
+                                        <span class="state-badge state-{{ state.state.lower() }}">{{ state.state }}</span>
+                                        <div class="game-info" id="gameInfo-{{ player_id }}">
+                                            {% if state.state == 'IN_GAME' %}
+                                                Game: {{ state.game_id }} • {{ (state.game_duration or 0) // 60 }}:{{ '%02d' % ((state.game_duration or 0) % 60) }}
+                                            {% endif %}
+                                        </div>
+                                        <button class="btn-danger" onclick="removePlayer('{{ player_id }}')">Remove</button>
                                     </div>
-                                    <button class="btn-danger" onclick="removePlayer('{{ player_id }}')">Remove</button>
                                 </div>
                             {% endfor %}
                         </div>
@@ -181,15 +193,10 @@
                     {% if recent_events %}
                         <div class="events-list" id="eventsList">
                             {% for event in recent_events %}
-                                <div class="event-row">
-                                    <span class="event-time">{{ event.detected_at.strftime('%H:%M:%S') }}</span>
-                                    <span class="event-player">{{ event.riot_id }}</span>
-                                    <span class="event-details">
-                                        Game #{{ event.game_id }} • {{ event.game_length // 60 }}:{{ '%02d' % (event.game_length % 60) }}
-                                        {% if event.detection_delay_seconds is not none %}
-                                            • Delay: {{ event.detection_delay_seconds|round(1) }}s
-                                        {% endif %}
-                                    </span>
+                                <div class="event-row" data-event='{"detected_at": "{{ event.detected_at }}", "riot_id": "{{ event.riot_id }}", "game_id": {{ event.game_id }}, "game_length": {{ event.game_length }}, "detection_delay_seconds": {{ event.detection_delay_seconds if event.detection_delay_seconds is not none else "null" }}}'>
+                                    <span class="event-time"></span>
+                                    <span class="event-player"></span>
+                                    <span class="event-details"></span>
                                 </div>
                             {% endfor %}
                         </div>
@@ -246,8 +253,14 @@
         // Auto-refresh every 5 seconds
         let refreshInterval;
 
+        // Local game timers for smooth second-by-second updates
+        // Structure: { player_id: { baseDuration: seconds, lastApiUpdate: timestamp, gameId: number } }
+        const localGameTimers = {};
+
         function startAutoRefresh() {
             refreshInterval = setInterval(refreshData, 5000);
+            // Start local timer ticker (updates every second)
+            setInterval(updateLocalTimers, 1000);
         }
 
         function stopAutoRefresh() {
@@ -265,6 +278,24 @@
             }
         }
 
+        // Update local timers for all IN_GAME players every second
+        function updateLocalTimers() {
+            const now = Date.now();
+            Object.entries(localGameTimers).forEach(([playerId, timer]) => {
+                const elapsedSeconds = Math.floor((now - timer.lastApiUpdate) / 1000);
+                const currentDuration = timer.baseDuration + elapsedSeconds;
+                const gameInfoEl = document.getElementById(`gameInfo-${playerId}`);
+                if (gameInfoEl) {
+                    const minutes = Math.floor(currentDuration / 60);
+                    const seconds = currentDuration % 60;
+                    gameInfoEl.textContent = `Game: ${timer.gameId} • ${minutes}:${String(seconds).padStart(2, '0')}`;
+                }
+            });
+        }
+
+        // Track previous states to detect game end transitions
+        let previousStates = {};
+
         function updatePlayers(players) {
             const container = document.getElementById('playerList');
             if (!players.length) {
@@ -276,23 +307,65 @@
                         <p>No players monitored. Click "Add Player" to start.</p>
                     </div>
                 `;
+                updatePlayerCount(0);
                 return;
             }
 
+            // Detect game end transitions (IN_GAME -> IDLE) and sync local timers
+            players.forEach(p => {
+                const prevState = previousStates[p.player_id];
+
+                // Sync local timer with API data for IN_GAME players
+                if (p.state === 'IN_GAME' && p.game_id && p.game_duration !== undefined) {
+                    localGameTimers[p.player_id] = {
+                        baseDuration: p.game_duration,
+                        lastApiUpdate: Date.now(),
+                        gameId: p.game_id,
+                    };
+                } else if (p.state !== 'IN_GAME') {
+                    // Player not in game - remove local timer
+                    delete localGameTimers[p.player_id];
+                }
+
+                if (prevState === 'IN_GAME' && p.state === 'IDLE') {
+                    // Game just ended - trigger animation
+                    setTimeout(() => {
+                        const row = document.querySelector(`[data-player-id="${p.player_id}"]`);
+                        if (row) {
+                            row.classList.add('game-ended');
+                            setTimeout(() => row.classList.remove('game-ended'), 1500);
+                        }
+                    }, 0);
+                }
+                previousStates[p.player_id] = p.state;
+            });
+
             container.innerHTML = players.map(p => `
                 <div class="player-row" data-player-id="${p.player_id}">
-                    <div class="player-avatar">${p.riot_id.charAt(0)}</div>
+                    <div class="player-avatar">${p.riot_id.split('#')[0].charAt(0)}</div>
                     <div class="player-info">
                         <div class="player-name">${p.riot_id}</div>
                         <div class="player-meta">${p.platform.toUpperCase()} • ${p.region.toUpperCase()}</div>
                     </div>
-                    <span class="state-badge state-${p.state.toLowerCase()}">${p.state}</span>
-                    <div class="game-info" id="gameInfo-${p.player_id}">
-                        ${p.game_id ? `Game: ${p.game_id} • ${Math.floor(p.game_duration / 60)}:${String(p.game_duration % 60).padStart(2, '0')}` : ''}
+                    <div class="player-right">
+                        <span class="state-badge state-${p.state.toLowerCase()}">${p.state}</span>
+                        <div class="game-info" id="gameInfo-${p.player_id}">
+                            ${p.game_id && p.game_duration ? `Game: ${p.game_id} • ${Math.floor(p.game_duration / 60)}:${String(p.game_duration % 60).padStart(2, '0')}` : ''}
+                        </div>
+                        <button class="btn-danger" onclick="removePlayer('${p.player_id}')">Remove</button>
                     </div>
-                    <button class="btn-danger" onclick="removePlayer('${p.player_id}')">Remove</button>
                 </div>
             `).join('');
+
+            updatePlayerCount(players.length);
+        }
+
+        function updatePlayerCount(count) {
+            const header = document.querySelector('.card-header span');
+            if (header) {
+                const maxPlayers = {{ config.general.max_players }};
+                header.textContent = `Monitored Players (${count}/${maxPlayers})`;
+            }
         }
 
         function updateStats(stats) {
@@ -396,6 +469,22 @@
             }
         }, 10000);
 
+        function formatEventRow(rowEl) {
+            const data = JSON.parse(rowEl.dataset.event);
+            rowEl.innerHTML = `
+                <span class="event-time">${new Date(data.detected_at).toLocaleTimeString()}</span>
+                <span class="event-player">${data.riot_id}</span>
+                <span class="event-details">
+                    Game #${data.game_id} • ${Math.floor(data.game_length / 60)}:${String(data.game_length % 60).padStart(2, '0')}
+                    ${data.detection_delay_seconds !== null ? `• Delay: ${data.detection_delay_seconds.toFixed(1)}s` : ''}
+                </span>
+            `;
+        }
+
+        function initEvents() {
+            document.querySelectorAll('#eventsList .event-row[data-event]').forEach(formatEventRow);
+        }
+
         function updateEvents(events) {
             const container = document.getElementById('eventsList');
             if (!events.length) {
@@ -418,6 +507,9 @@
                 </div>
             `).join('');
         }
+
+        // Initialize events on page load
+        document.addEventListener('DOMContentLoaded', initEvents);
     </script>
 </body>
 </html>

@@ -80,11 +80,21 @@ class PlayerStateInfo(BaseModel):
         return self.state == PlayerState.IDLE
 
     def get_game_duration_seconds(self) -> Optional[int]:
-        """Calculate current game duration in seconds if in game."""
-        if not self.is_in_game() or self.game_start_time is None:
+        """Get current game duration in seconds if in game.
+
+        Prefers game_length from Spectator API (actual elapsed time) over
+        calculated duration from game_start_time (game creation time).
+        """
+        if not self.is_in_game():
             return None
-        now_ms = int(datetime.utcnow().timestamp() * 1000)
-        return max(0, (now_ms - self.game_start_time) // 1000)
+        # game_length from Spectator API is the actual elapsed game time
+        if self.game_length is not None and self.game_length > 0:
+            return self.game_length
+        # Fallback to calculated duration from game_start_time
+        if self.game_start_time is not None:
+            now_ms = int(datetime.utcnow().timestamp() * 1000)
+            return max(0, (now_ms - self.game_start_time) // 1000)
+        return None
 
 
 class SpectatorGameInfo(BaseModel):

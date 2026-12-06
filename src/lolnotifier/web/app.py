@@ -20,7 +20,7 @@ from lolnotifier.models import PlayerConfig, GameEndEvent, SchedulerStats
 from lolnotifier.state_machine import StateMachineManager
 from lolnotifier.scheduler import AdaptiveScheduler
 from lolnotifier.storage import Storage
-from lolnotifier.constants import Platform, RegionalCluster
+from lolnotifier.constants import Platform, RegionalCluster, PLATFORM_VALUES, REGIONAL_CLUSTER_VALUES
 
 logger = logging.getLogger(__name__)
 
@@ -83,15 +83,57 @@ async def index(request: Request):
     stats = scheduler.get_stats() if scheduler else None
     recent_events = await storage.get_recent_events(20) if storage else []
 
-    return templates.TemplateResponse("index.html", {
-        "request": request,
-        "config": config,
-        "states": states,
-        "stats": stats,
-        "recent_events": recent_events,
-        "platforms": [p.value for p in Platform],
-        "regions": [r.value for r in RegionalCluster],
-    })
+    # Convert all objects to primitive dicts to avoid Jinja2 cache issues
+    config_dict = config.model_dump()
+
+    # Convert states to serializable dicts
+    states_dict = {}
+    for player_id, state in states.items():
+        states_dict[player_id] = {
+            "player_id": player_id,
+            "riot_id": str(state.riot_id),
+            "platform": state.platform.value,
+            "region": state.region.value,
+            "state": state.state.value,
+            "game_id": state.game_id,
+            "game_start_time": state.game_start_time,
+            "game_length": state.game_length,
+            "last_checked": state.last_checked.isoformat() if state.last_checked else None,
+            "last_state_change": state.last_state_change.isoformat() if state.last_state_change else None,
+            "error_count": state.error_count,
+            "last_error": state.last_error,
+        }
+
+    # Convert stats to dict
+    stats_dict = stats.model_dump() if stats else None
+
+    # Convert recent events to dicts
+    events_list = []
+    for e in recent_events:
+        events_list.append({
+            "player_id": e.player_id,
+            "riot_id": str(e.riot_id),
+            "platform": e.platform.value,
+            "detected_at": e.detected_at.isoformat() if e.detected_at else None,
+            "game_id": e.game_id,
+            "game_start_time": e.game_start_time,
+            "game_length": e.game_length,
+            "game_end_timestamp": e.game_end_timestamp,
+            "detection_delay_seconds": e.detection_delay_seconds,
+        })
+
+    # Render template manually to avoid Jinja2 cache issues with unhashable types in globals
+    template = templates.get_template("index.html")
+    html_content = template.render(
+        request=request,
+        config=config_dict,
+        states=states_dict,
+        stats=stats_dict,
+        recent_events=events_list,
+        platforms=PLATFORM_VALUES,
+        regions=REGIONAL_CLUSTER_VALUES,
+    )
+    return HTMLResponse(content=html_content)
 
 
 @app.get("/api/status")

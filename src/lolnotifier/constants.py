@@ -100,6 +100,10 @@ CLUSTER_HOSTS: Final[dict[RegionalCluster, str]] = {
     RegionalCluster.SEA: "sea.api.riotgames.com",
 }
 
+# Pre-computed lists for template rendering (avoids enum iteration issues)
+PLATFORM_VALUES: Final[list[str]] = [p.value for p in Platform]
+REGIONAL_CLUSTER_VALUES: Final[list[str]] = [r.value for r in RegionalCluster]
+
 PLATFORM_HOSTS: Final[dict[Platform, str]] = {
     Platform.NA1: "na1.api.riotgames.com",
     Platform.BR1: "br1.api.riotgames.com",

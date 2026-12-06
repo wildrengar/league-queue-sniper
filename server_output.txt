@@ -1,0 +1,68 @@
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ LoL Game End Notifier                                                       │
+│ Monitors players and notifies when games end                                │
+└─────────────────────────────────────────────────────────────────────────────┘
+[13:39:08] INFO     Database connected: lolnotifier.db            storage.py:85
+           INFO     Desktop notifier initialized (plyer)          desktop.py:48
+✓ Desktop notifier enabled
+           INFO      Added to monitoring                   state_machine.py:393
+           INFO      Added to monitoring                   state_machine.py:393
+[13:39:09] INFO      Added to monitoring                   state_machine.py:393
+           INFO      Added to monitoring                   state_machine.py:393
+           INFO      Added to monitoring                   state_machine.py:393
+           INFO      Added to monitoring                   state_machine.py:393
+           INFO      Added to monitoring                   state_machine.py:393
+✓ Web UI: http://127.0.0.1:8080
+┌──────────────────────────────── 🟢 Running ─────────────────────────────────┐
+│ Monitoring started                                                          │
+│ Players: 7                                                                  │
+│ Rate limit: 20 req/s, 100 req/2min (with 10% margin)                        │
+│ Web UI: Enabled                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+INFO:     Started server process [2148]
+INFO:     Waiting for application startup.
+[13:39:10] INFO     Scheduler started                          scheduler.py:307
+           INFO     Web UI starting up                                app.py:36
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8080 (Press CTRL+C to quit)
+[13:39:50] INFO      State transition: UNKNOWN -> IDLE     state_machine.py:179
+[13:39:51] INFO      Scheduler: UNKNOWN -> IDLE, tier=idle,    scheduler.py:130
+                    interval=45.0s                                             
+[13:39:53] INFO      State transition: UNKNOWN -> IN_GAME  state_machine.py:167
+                    (gameId=1642042827)                                        
+           INFO      Scheduler: UNKNOWN -> IN_GAME,            scheduler.py:130
+                    tier=late_game, interval=4.0s                              
+[13:39:54] INFO      State transition: UNKNOWN -> IDLE     state_machine.py:179
+           INFO      Scheduler: UNKNOWN -> IDLE, tier=idle,    scheduler.py:130
+                    interval=45.0s                                             
+[13:39:55] INFO      State transition: UNKNOWN -> IDLE     state_machine.py:179
+           INFO      Scheduler: UNKNOWN -> IDLE, tier=idle,    scheduler.py:130
+                    interval=45.0s                                             
+[13:39:56] INFO      State transition: UNKNOWN -> IDLE     state_machine.py:179
+           INFO      Scheduler: UNKNOWN -> IDLE, tier=idle,    scheduler.py:130
+                    interval=45.0s                                             
+[13:39:57] INFO      State transition: UNKNOWN -> IN_GAME  state_machine.py:167
+                    (gameId=1642042678)                                        
+           INFO      Scheduler: UNKNOWN -> IN_GAME,            scheduler.py:130
+                    tier=late_game, interval=4.0s                              
+[13:39:58] INFO      State transition: UNKNOWN -> IDLE     state_machine.py:179
+           INFO      Scheduler: UNKNOWN -> IDLE, tier=idle,    scheduler.py:130
+                    interval=45.0s                                             
+┌─────────────────────────────── 🎮 Game Ended ───────────────────────────────┐
+│ frqn#sb6 finished a game                                                    │
+│ Detected at: 16:42:02 UTC                                                   │
+│ Game ID: 1642042678 | Duration: 17:24                                       │
+└─────────────────────────────────────────────────────────────────────────────┘
+[13:42:03] INFO     Desktop notification sent for frqn#sb6        desktop.py:96
+           INFO      CONFIRMED game end: IN_GAME -> IDLE   state_machine.py:256
+                    (gameId=1642042678)                                        
+           INFO      Scheduler: IN_GAME -> IDLE, tier=idle,    scheduler.py:130
+                    interval=45.0s                                             
+[13:46:01] INFO      State transition: IDLE -> IN_GAME     state_machine.py:167
+                    (gameId=1642046407)                                        
+           INFO      Scheduler: IDLE -> IN_GAME,               scheduler.py:130
+                    tier=late_game, interval=4.0s                              
+[13:48:05] INFO      State transition: IDLE -> IN_GAME     state_machine.py:167
+                    (gameId=1642045478)                                        
+           INFO      Scheduler: IDLE -> IN_GAME,               scheduler.py:130
+                    tier=late_game, interval=4.0s                              
